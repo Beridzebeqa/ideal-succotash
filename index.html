@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="ka">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>AETHER | THE QUANTUM INTERFACE</title>
+    <script src="https://unpkg.com/html5-qrcode"></script>
+    <style>
+        :root {
+            --accent: #D4AF37;
+            --bg: #000;
+            --glass: rgba(255, 255, 255, 0.03);
+            --border: rgba(255, 255, 255, 0.1);
+            --active-shadow: 0 0 30px rgba(212, 175, 55, 0.3);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif; }
+        body { background: var(--bg); color: #fff; height: 100vh; overflow: hidden; -webkit-tap-highlight-color: transparent; }
+
+        #bg-canvas { position: fixed; inset: 0; z-index: -1; filter: blur(80px); opacity: 0.5; }
+        .orb { position: absolute; border-radius: 50%; width: 60vw; height: 60vw; animation: drift 20s infinite alternate; }
+        @keyframes drift { from { transform: translate(-10%, -10%); } to { transform: translate(20%, 20%); } }
+
+        /* --- Screens --- */
+        .screen { position: fixed; inset: 0; z-index: 2000; background: #000; display: flex; align-items: center; justify-content: center; transition: 1s cubic-bezier(0.8, 0, 0.2, 1); }
+        .hidden { transform: translateY(-100%); opacity: 0; pointer-events: none; }
+        
+        .setup-box { background: var(--glass); padding: 40px; border-radius: 40px; border: 1px solid var(--border); backdrop-filter: blur(40px); width: 90%; max-width: 400px; text-align: center; }
+        
+        /* Language & Buttons */
+        .lang-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-top: 20px; }
+        .btn-glow { padding: 20px; border-radius: 20px; border: 1px solid var(--border); background: var(--glass); color: #fff; cursor: pointer; transition: 0.3s; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; }
+        .btn-glow:hover { border-color: var(--accent); color: var(--accent); background: rgba(212, 175, 55, 0.05); }
+
+        #reader { width: 100%; border-radius: 20px; overflow: hidden; margin-top: 15px; border: 1px solid var(--border) !important; background: #000; }
+
+        /* --- Main App UI --- */
+        #app { display: none; opacity: 0; height: 100vh; overflow-y: auto; padding-bottom: 150px; scroll-behavior: smooth; }
+        .header { padding: 80px 30px 30px; }
+        .greet-text { font-size: 3.5rem; font-weight: 900; letter-spacing: -3px; line-height: 0.9; }
+
+        .ai-panel { margin: 20px 25px; padding: 30px; border-radius: 35px; background: var(--glass); border: 1px solid var(--border); backdrop-filter: blur(20px); }
+        .ai-input-field { width: 100%; background: transparent; border: none; border-bottom: 2px solid var(--border); padding: 15px 0; color: #fff; font-size: 1.2rem; outline: none; transition: 0.3s; }
+        .ai-input-field:focus { border-bottom-color: var(--accent); }
+        
+        /* --- Menu System --- */
+        .menu-grid { padding: 25px; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 25px; }
+        .item-card { background: var(--glass); border-radius: 40px; overflow: hidden; border: 1px solid var(--border); transition: 0.5s cubic-bezier(0.2, 1, 0.2, 1); }
+        .item-card.focus { border-color: var(--accent); transform: scale(1.03); box-shadow: var(--active-shadow); }
+        .item-img { width: 100%; height: 300px; object-fit: cover; }
+        .card-body { padding: 25px; }
+
+        /* --- Purchase Dock --- */
+        .dock { position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%); width: 92%; max-width: 500px; padding: 20px 30px; background: rgba(255,255,255,0.08); backdrop-filter: blur(50px); border-radius: 35px; border: 1px solid var(--border); display: none; justify-content: space-between; align-items: center; z-index: 5000; box-shadow: 0 20px 50px rgba(0,0,0,0.5); }
+        
+        .btn-action { padding: 18px 30px; border-radius: 20px; border: none; background: #fff; color: #000; font-weight: 800; cursor: pointer; transition: 0.3s; }
+        .btn-action.ready { background: var(--accent); color: white; }
+        .btn-action:active { transform: scale(0.95); }
+    </style>
+</head>
+<body>
+
+    <div id="bg-canvas">
+        <div class="orb" style="background: #1a0000; top: -10%; left: -10%;"></div>
+        <div class="orb" style="background: #000d1a; bottom: -10%; right: -10%;"></div>
+    </div>
+
+    <div id="lang-screen" class="screen">
+        <div class="setup-box">
+            <h1 style="letter-spacing: 10px; margin-bottom: 20px; font-weight: 100;">AETHER</h1>
+            <p style="opacity: 0.6; font-size: 0.7rem; letter-spacing: 2px;">CHOOSE LANGUAGE / აირჩიეთ ენა</p>
+            <div class="lang-grid">
+                <button class="btn-glow" onclick="selectLang('ka')">ქართული</button>
+                <button class="btn-glow" onclick="selectLang('en')">ENGLISH</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="gate" class="screen hidden">
+        <div class="setup-box">
+            <h2 id="scan-text" style="font-weight: 200; letter-spacing: 2px;">SCAN TABLE QR</h2>
+            <div id="reader"></div>
+            <p id="status-text" style="margin-top: 20px; font-size: 0.7rem; color: var(--accent); opacity: 0.8;"></p>
+        </div>
+    </div>
+
+    <div id="app">
+        <header class="header">
+            <h1 class="greet-text" id="ui-greet">მოგესალმებით</h1>
+            <p id="ui-slogan" style="color: var(--accent); margin-top: 15px; font-weight: 200; font-size: 1.1rem;"></p>
+        </header>
+
+        <div class="ai-panel">
+            <div id="ui-ai-label" style="font-size: 0.6rem; letter-spacing: 3px; color: var(--accent); margin-bottom: 10px; font-weight: 800;">NEURAL ARCHITECT ACTIVE</div>
+            <input type="text" id="ai-input" class="ai-input-field" placeholder="...">
+            <div class="ai-output" id="ai-output" style="margin-top: 15px; color: #ccc; font-size: 0.95rem; line-height: 1.5;"></div>
+        </div>
+
+        <div class="menu-grid" id="menu-grid"></div>
+
+        <div class="dock" id="dock">
+            <div>
+                <p id="total" style="font-size: 1.8rem; font-weight: 900;">0.00 ₾</p>
+                <p id="station-info" style="font-size: 0.6rem; opacity: 0.5; letter-spacing: 2px; font-weight: 700; text-transform: uppercase;"></p>
+            </div>
+            <button class="btn-action ready" id="ui-order-btn" onclick="checkout()">ORDER</button>
+        </div>
+    </div>
+
+    <script>
+        const translations = {
+            ka: {
+                greet: "მოგესალმებით",
+                slogan: "„სრულყოფილება ყველა დეტალში.“",
+                scan: "დაასკანერეთ მაგიდის QR",
+                ai_placeholder: "აღწერეთ თქვენი სურვილები...",
+                order: "შეკვეთა",
+                success: "შეკვეთა წარმატებით გაიგზავნა!",
+                ai_search: "ვაანალიზებ თქვენს მოთხოვნას...",
+                not_found: "სამწუხაროდ, მსგავსი ვერაფერი ვიპოვე."
+            },
+            en: {
+                greet: "WELCOME",
+                slogan: "“Perfection in every detail.”",
+                scan: "SCAN TABLE QR",
+                ai_placeholder: "Describe your desires...",
+                order: "ORDER",
+                success: "ORDER SENT TO KITCHEN!",
+                ai_search: "Analyzing your request...",
+                not_found: "I couldn't find a match."
+            }
+        };
+
+        const menuData = [
+            { id: 1, name: "Wagyu A5 Selection", price: 345, tags: ["meat", "ხორცი", "სტეიკი", "hungry", "ვაგიუ"], img: "https://images.unsplash.com/photo-1546241072-48010ad28c2c?w=1000" },
+            { id: 2, name: "Atlantic Blue Lobster", price: 295, tags: ["fish", "თევზი", "ზღვის", "fresh", "ლობსტერი"], img: "https://images.unsplash.com/photo-1559715745-e1b33a271c8f?w=1000" },
+            { id: 3, name: "Gold Aether Negroni", price: 65, tags: ["drink", "სასმელი", "alcohol", "კოქტეილი", "ნეგრონი"], img: "https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?w=1000" }
+        ];
+
+        let session = { lang: 'ka', station: null, cart: {} };
+        let html5QrCode;
+
+        function selectLang(l) {
+            session.lang = l;
+            document.getElementById('lang-screen').classList.add('hidden');
+            document.getElementById('gate').classList.remove('hidden');
+            document.getElementById('scan-text').innerText = translations[l].scan;
+            startScanner();
+        }
+
+        async function startScanner() {
+            html5QrCode = new Html5Qrcode("reader");
+            const config = { fps: 15, qrbox: { width: 250, height: 250 } };
+            
+            try {
+                await html5QrCode.start(
+                    { facingMode: "environment" }, 
+                    config, 
+                    async (decodedText) => {
+                        session.station = decodedText;
+                        if (navigator.vibrate) navigator.vibrate(100);
+                        await html5QrCode.stop();
+                        ascend();
+                    }
+                );
+            } catch (err) {
+                console.error(err);
+                document.getElementById('status-text').innerText = "CAMERA ERROR: Ensure HTTPS or localhost.";
+            }
+        }
+
+        function ascend() {
+            if (!session.station) session.station = "00";
+
+            document.getElementById('gate').classList.add('hidden');
+            document.getElementById('app').style.display = "block";
+            
+            const t = translations[session.lang];
+            document.getElementById('ui-greet').innerText = t.greet;
+            document.getElementById('ui-slogan').innerText = t.slogan;
+            document.getElementById('ai-input').placeholder = t.ai_placeholder;
+            document.getElementById('ui-order-btn').innerText = t.order;
+            document.getElementById('station-info').innerText = "STATION: " + session.station;
+
+            setTimeout(() => {
+                document.getElementById('app').style.opacity = "1";
+            }, 50);
+
+            renderMenu();
+            initAI();
+        }
+
+        function renderMenu(focusId = null) {
+            const grid = document.getElementById('menu-grid');
+            grid.innerHTML = menuData.map(item => `
+                <div class="item-card ${focusId === item.id ? 'focus' : ''}" id="item-${item.id}">
+                    <img src="${item.img}" class="item-img">
+                    <div class="card-body">
+                        <h2 style="font-weight: 200; font-size: 1.8rem; letter-spacing: -1px;">${item.name}</h2>
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:20px;">
+                            <span style="font-size: 1.6rem; font-weight: 900; color: var(--accent);">${item.price} ₾</span>
+                            <button class="btn-action ready" style="padding: 12px 25px;" onclick="addToCart(${item.id})">+</button>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+            
+            if(focusId) {
+                const el = document.getElementById(`item-${focusId}`);
+                if(el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        }
+
+        function initAI() {
+            const input = document.getElementById('ai-input');
+            const output = document.getElementById('ai-output');
+            const t = translations[session.lang];
+
+            input.addEventListener('keydown', async (e) => {
+                if(e.key === 'Enter') {
+                    const query = input.value.toLowerCase().trim();
+                    if(!query) return;
+                    
+                    input.value = "";
+                    output.innerText = t.ai_search;
+
+                    const match = menuData.find(item => 
+                        item.tags.some(tag => query.includes(tag)) || 
+                        query.includes(item.name.toLowerCase())
+                    );
+
+                    await new Promise(r => setTimeout(r, 800));
+
+                    if(match) {
+                        output.innerText = (session.lang === 'ka' ? "რეკომენდაცია: " : "Recommended: ") + match.name;
+                        renderMenu(match.id);
+                    } else {
+                        output.innerText = t.not_found;
+                    }
+                }
+            });
+        }
+
+        function addToCart(id) {
+            session.cart[id] = (session.cart[id] || 0) + 1;
+            updateDock();
+            if (navigator.vibrate) navigator.vibrate([10, 30, 10]);
+        }
+
+        function updateDock() {
+            let total = 0;
+            Object.keys(session.cart).forEach(id => {
+                const item = menuData.find(m => m.id == id);
+                if(item) total += item.price * session.cart[id];
+            });
+            document.getElementById('dock').style.display = 'flex';
+            document.getElementById('total').innerText = total.toFixed(2) + ' ₾';
+        }
+
+        function checkout() {
+            const t = translations[session.lang];
+            alert(t.success + " (TABLE: " + session.station + ")");
+            location.reload();
+        }
+    </script>
+</body>
+</html>
